@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0D6E68" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="효손케어" />
+  <title>효손케어 - 시니어 병원 동행 & 케어 매니저</title>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
+      word-break: keep-all;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background: radial-gradient(circle at top, #E2E8F0 0%, #CBD5E1 100%);
+      margin: 0;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+      min-height: 100dvh;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .app-container {
+      width: 100%;
+      max-width: 430px;
+      background-color: #F8FAFC;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.14);
+      position: relative;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    @media (min-width: 480px) {
+      .app-container {
+        margin: 16px 0;
+        min-height: calc(100dvh - 32px);
+        border-radius: 32px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.8);
+      }
+    }
+    .glass-header {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .card-elevated {
+      background: #FFFFFF;
+      border: 1px solid rgba(226, 232, 240, 0.85);
+      box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.04);
+    }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body>
+  <div id="app" class="app-container"></div>
+
+  <script>
+    const state = {
+      role: 'guardian', // 'guardian' | 'manager'
+      tab: 'home',      // 'home' | 'book' | 'records' | 'my'
+      toast: null,
+      activeCare: {
+        id: 'HC-2026-1202',
+        seniorName: '김순자 어르신 (78세)',
+        hospital: '원주세브란스기독병원',
+        department: '순환기내과 (외래)',
+        date: '오늘 (12/02) 오전 09:30',
+        managerName: '이서연 매니저',
+        managerBadge: '간호학 전공 · 병원동행 인증',
+        managerPhone: '010-9876-5432',
+        stepIndex: 2,
+        steps: [
+          { title: '자택 안심 픽업 완료', time: '09:05', desc: '어르신 컨디션 양호, 혈압수첩 지참 확인' },
+          { title: '병원 도착 및 외래 접수', time: '09:28', desc: '순환기내과 2번 창구 접수 및 키오스크 수납 등록' },
+          { title: '진료실 동행 및 상담 중', time: '09:50', desc: '담당 교수님 면담 및 최근 혈압 기록 전달 중' },
+          { title: '원외 약국 처방약 수령', time: '예정', desc: '처방전 전달 및 복약 지도 확인 예정' },
+          { title: '자택 안전 귀가 완료', time: '예정', desc: '보호자 인계 및 최종 리포트 발송' }
+        ],
+        doctorSummary: '혈압 수치가 128/78mmHg로 안정적으로 유지되고 있어 기존 혈압약 용량을 그대로 유지하기로 했습니다. 짠 음식 섭취를 줄이고 하루 30분 가벼운 산책을 권장하셨습니다. 다음 외래는 4주 뒤 오전 10시로 예약되었습니다.',
+        summaryPublished: true
+      },
+      medications: [
+        { id: 1, timeLabel: '아침 식후 30분', name: '노바스크정 5mg (혈압약)', taken: true, time: '08:20' },
+        { id: 2, timeLabel: '아침 식후 30분', name: '넥시움정 20mg (위장보호)', taken: true, time: '08:20' },
+        { id: 3, timeLabel: '저녁 식후 30분', name: '리피토정 10mg (고지혈증)', taken: false, time: '19:00 예정' }
+      ],
+      pendingRequests: [
+        {
+          id: 'REQ-881',
+          seniorName: '박영호 어르신 (82세)',
+          hospital: '원주의료원 정형외과',
+          date: '내일 (12/03) 14:00',
+          note: '무릎 주사 치료 및 휠체어 이동 보조 필요',
+          fee: '45,000원',
+          accepted: false
+        }
+      ],
+      bookingForm: {
+        hospital: '원주세브란스기독병원',
+        department: '내과 / 순환기내과',
+        date: '2026-12-05',
+        time: '10:00',
+        wheelchair: true,
+        cognitiveCare: false,
+        memo: '혈압약 처방전 수령 및 검사 결과 설명 요청'
+      }
+    };
+
+    function showToast(msg) {
+      state.toast = msg;
+      render();
+      setTimeout(() => {
+        state.toast = null;
+        render();
+      }, 2800);
+    }
+
+    function setRole(role) {
+      state.role = role;
+      state.tab = 'home';
+      showToast(role === 'guardian' ? '보호자(자녀) 모드로 전환되었습니다.' : '동행 매니저 워크스페이스로 전환되었습니다.');
+    }
+
+    function setTab(tab) {
+      state.tab = tab;
+      render();
+    }
+
+    function toggleMed(id) {
+      const med = state.medications.find(m => m.id === id);
+      if (med) {
+        med.taken = !med.taken;
+        med.time = med.taken ? '방금 복용 완료' : '복용 예정';
+        showToast(med.taken ? `[${med.name}] 복용 완료 체크되었습니다.` : '복용 체크가 해제되었습니다.');
+      }
+    }
+
+    function advanceCareStep() {
+      if (state.activeCare.stepIndex < 4) {
+        state.activeCare.stepIndex += 1;
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        state.activeCare.steps[state.activeCare.stepIndex].time = `${hh}:${mm}`;
+        showToast(`보호자 앱에 [${state.activeCare.steps[state.activeCare.stepIndex].title}] 알림이 전송되었습니다!`);
+      } else {
+        showToast('이미 모든 동행 단계가 완료되었습니다.');
+      }
+    }
+
+    function publishSummary() {
+      const textarea = document.getElementById('manager-summary-input');
+      if (textarea && textarea.value.trim()) {
+        state.activeCare.doctorSummary = textarea.value.trim();
+        state.activeCare.summaryPublished = true;
+        showToast('의사 소견 안심 리포트가 보호자에게 전송되었습니다!');
+      }
+    }
+
+    function acceptRequest(id) {
+      const req = state.pendingRequests.find(r => r.id === id);
+      if (req) {
+        req.accepted = true;
+        showToast(`[${req.seniorName}] 병원 동행 콜을 수락했습니다!`);
+      }
+    }
+
+    function submitBooking(e) {
+      e.preventDefault();
+      const hospital = document.getElementById('book-hospital').value;
+      const dept = document.getElementById('book-dept').value;
+      const date = document.getElementById('book-date').value;
+      const time = document.getElementById('book-time').value;
+      const memo = document.getElementById('book-memo').value;
+      const wheelchair = document.getElementById('book-wheelchair').checked;
+
+      state.pendingRequests.unshift({
+        id: 'REQ-' + Math.floor(100 + Math.random() * 900),
+        seniorName: '김순자 어르신 (78세)',
+        hospital: `${hospital} ${dept}`,
+        date: `${date} ${time}`,
+        note: `${wheelchair ? '[휠체어 지원] ' : ''}${memo || '일반 외래 동행'}`,
+        fee: '48,000원',
+        accepted: false
+      });
+
+      state.tab = 'home';
+      showToast('병원 동행 예약이 접수되었습니다! 매니저 모드에서도 확인할 수 있습니다.');
+    }
+
+    function renderHeader() {
+      const isGuardian = state.role === 'guardian';
+      return `
+        <header class="sticky top-0 z-20 glass-header border-b border-slate-200/70 px-4 py-3.5 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-teal-600 to-teal-800 flex items-center justify-center text-white shadow-md shadow-teal-900/15">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+                <path d="M12 7v6"/><path d="M9 10h6"/>
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="font-black text-slate-900 text-[17px] tracking-tight">효손케어</span>
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200/60">안심동행</span>
+              </div>
+              <p class="text-[11px] font-medium text-slate-500">원주시 · 보건의료 특화 케어</p>
+            </div>
+          </div>
+
+          <div class="flex bg-slate-200/70 p-1 rounded-xl">
+            <button onclick="setRole('guardian')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${isGuardian ? 'bg-white text-teal-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}">
+              보호자
+            </button>
+            <button onclick="setRole('manager')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${!isGuardian ? 'bg-teal-700 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}">
+              매니저
+            </button>
+          </div>
+        </header>
+      `;
+    }
+
+    function renderGuardianHome() {
+      const care = state.activeCare;
+      const takenCount = state.medications.filter(m => m.taken).length;
+      const progressPercent = Math.round(((care.stepIndex + 1) / 5) * 100);
+
+      return `
+        <div class="p-4 space-y-4">
+          <!-- 실시간 동행 상태 Hero 카드 -->
+          <div class="relative overflow-hidden bg-gradient-to-br from-teal-700 via-teal-800 to-emerald-900 rounded-3xl p-5 text-white shadow-lg shadow-teal-950/15">
+            <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-white/5 pointer-events-none"></div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-bold bg-white/15 backdrop-blur-sm px-3 py-1 rounded-full border border-white/10">
+                <span class="w-2 h-2 rounded-full bg-amber-300 animate-ping"></span>
+                실시간 병원 동행 진행 중
+              </span>
+              <span class="text-[11px] font-medium text-teal-200 tabular-nums">${care.id}</span>
+            </div>
+            <h2 class="text-xl font-black tracking-tight">${care.hospital}</h2>
+            <p class="text-xs text-teal-100/90 mt-1 font-medium">${care.department} · ${care.seniorName}</p>
+
+            <!-- 진행률 바 -->
+            <div class="mt-4">
+              <div class="flex justify-between text-[11px] font-semibold text-teal-100 mb-1.5">
+                <span>현재: ${care.steps[care.stepIndex].title}</span>
+                <span class="tabular-nums">${progressPercent}%</span>
+              </div>
+              <div class="w-full h-1.5 bg-black/20 rounded-full overflow-hidden">
+                <div class="h-full bg-amber-300 rounded-full transition-all duration-500" style="width: ${progressPercent}%"></div>
+              </div>
+            </div>
+
+            <div class="mt-4 pt-3.5 border-t border-white/15 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center font-black text-sm">이</div>
+                <div>
+                  <div class="text-sm font-bold">${care.managerName}</div>
+                  <div class="text-[11px] text-teal-200">${care.managerBadge}</div>
+                </div>
+              </div>
+              <a href="tel:${care.managerPhone}" class="px-3.5 py-2 bg-white text-teal-900 hover:bg-teal-50 rounded-xl text-xs font-extrabold shadow-sm transition">
+                📞 안심통화
+              </a>
+            </div>
+          </div>
+
+          <!-- 타임라인 -->
+          <div class="card-elevated rounded-3xl p-4">
+            <div class="flex items-center justify-between mb-3.5">
+              <h3 class="font-extrabold text-slate-900 text-sm">동행 단계별 실시간 보고</h3>
+              <span class="text-xs font-extrabold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full tabular-nums">${care.stepIndex + 1} / 5 단계</span>
+            </div>
+            <div class="space-y-3">
+              ${care.steps.map((s, idx) => {
+                const done = idx <= care.stepIndex;
+                const current = idx === care.stepIndex;
+                return `
+                  <div class="flex items-start gap-3">
+                    <div class="flex flex-col items-center mt-0.5">
+                      <div class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold transition-all ${done ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-400'} ${current ? 'ring-4 ring-teal-100 scale-110' : ''}">
+                        ${done ? '✓' : idx + 1}
+                      </div>
+                      ${idx < 4 ? `<div class="w-0.5 h-6 ${idx < care.stepIndex ? 'bg-teal-600' : 'bg-slate-200'}"></div>` : ''}
+                    </div>
+                    <div class="flex-1 pb-1">
+                      <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold ${done ? 'text-slate-900' : 'text-slate-400'}">${s.title}</span>
+                        <span class="text-[11px] font-bold tabular-nums ${current ? 'text-teal-700' : 'text-slate-400'}">${s.time}</span>
+                      </div>
+                      <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">${s.desc}</p>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- 의사 소견 리포트 -->
+          <div class="bg-gradient-to-br from-amber-50 to-orange-50/60 border border-amber-200/80 rounded-3xl p-4 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-extrabold text-amber-950 flex items-center gap-1.5">
+                📋 매니저 전달 의사 소견 요약
+              </span>
+              <span class="text-[10px] font-extrabold text-amber-800 bg-amber-200/70 px-2 py-0.5 rounded-full">전문가 검증</span>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed font-medium">${care.doctorSummary}</p>
+          </div>
+
+          <!-- 오늘의 복약 스케줄 -->
+          <div class="card-elevated rounded-3xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-extrabold text-slate-900 text-sm">💊 어르신 오늘의 복약 체크</h3>
+              <span class="text-xs font-extrabold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full tabular-nums">${takenCount}/${state.medications.length} 완료</span>
+            </div>
+            <div class="space-y-2">
+              ${state.medications.map(m => `
+                <div onclick="toggleMed(${m.id})" class="flex items-center justify-between p-3 rounded-2xl border cursor-pointer transition-all active:scale-[0.99] ${m.taken ? 'bg-teal-50/60 border-teal-200' : 'bg-slate-50/80 border-slate-200/80 hover:bg-slate-100/70'}">
+                  <div class="flex items-center gap-3">
+                    <div class="w-5 h-5 rounded-lg flex items-center justify-center text-xs font-bold transition ${m.taken ? 'bg-teal-600 text-white shadow-sm' : 'bg-white border border-slate-300 text-transparent'}">✓</div>
+                    <div>
+                      <div class="text-xs font-bold ${m.taken ? 'text-slate-900' : 'text-slate-700'}">${m.name}</div>
+                      <div class="text-[11px] text-slate-500">${m.timeLabel}</div>
+                    </div>
+                  </div>
+                  <span class="text-[11px] font-bold tabular-nums ${m.taken ? 'text-teal-700' : 'text-slate-400'}">${m.time}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGuardianBooking() {
+      return `
+        <div class="p-4">
+          <div class="mb-4">
+            <h2 class="text-lg font-black text-slate-900">새 병원 동행 예약</h2>
+            <p class="text-xs text-slate-500 mt-0.5">보건·의료 전문 매니저가 자택 픽업부터 진료 요약까지 함께합니다.</p>
+          </div>
+
+          <form onsubmit="submitBooking(event)" class="card-elevated rounded-3xl p-4 space-y-3.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">방문 병원명</label>
+              <input id="book-hospital" type="text" required value="${state.bookingForm.hospital}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-sm focus:bg-white focus:outline-none focus:border-teal-600 transition" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">진료과</label>
+              <select id="book-dept" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-sm focus:bg-white focus:outline-none focus:border-teal-600 transition">
+                <option>내과 / 순환기내과</option>
+                <option>정형외과 / 재활의학과</option>
+                <option>신경과 / 치매안심센터</option>
+                <option>안과 / 백내장 진료</option>
+                <option>종합건강검진 동행</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">희망 날짜</label>
+                <input id="book-date" type="date" required value="${state.bookingForm.date}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-sm tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">픽업 시간</label>
+                <input id="book-time" type="time" required value="${state.bookingForm.time}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-sm tabular-nums" />
+              </div>
+            </div>
+
+            <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/70 space-y-2.5">
+              <span class="block text-xs font-extrabold text-slate-700">어르신 케어 특이사항</span>
+              <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input id="book-wheelchair" type="checkbox" checked class="w-4 h-4 accent-teal-700 rounded" />
+                휠체어 이동 보조 및 승하차 지원 필요
+              </label>
+              <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input type="checkbox" class="w-4 h-4 accent-teal-700 rounded" />
+                청력 저하 / 인지 케어 세심한 설명 필요
+              </label>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">매니저 전달 메모 (의사 질문사항 등)</label>
+              <textarea id="book-memo" rows="3" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-sm focus:bg-white focus:outline-none focus:border-teal-600 transition">${state.bookingForm.memo}</textarea>
+            </div>
+
+            <div class="bg-teal-50/90 border border-teal-200/60 p-3.5 rounded-2xl flex items-center justify-between">
+              <div>
+                <div class="text-xs text-teal-900 font-bold">예상 동행 이용료 (기본 3시간)</div>
+                <div class="text-[11px] text-teal-700">진료 소견 리포트 + 복약 등록 포함</div>
+              </div>
+              <div class="text-base font-black text-teal-800 tabular-nums">48,000원</div>
+            </div>
+
+            <button type="submit" class="w-full py-3.5 bg-gradient-to-r from-teal-700 to-teal-800 hover:from-teal-800 hover:to-teal-900 text-white font-extrabold rounded-2xl text-sm shadow-md shadow-teal-900/15 active:scale-[0.99] transition">
+              전문 동행 매니저 호출하기
+            </button>
+          </form>
+        </div>
+      `;
+    }
+
+    function renderManagerHome() {
+      const care = state.activeCare;
+      const nextStepTitle = care.stepIndex < 4 ? care.steps[care.stepIndex + 1].title : '모든 일정 완료됨';
+      return `
+        <div class="p-4 space-y-4">
+          <div class="bg-gradient-to-br from-slate-800 to-slate-950 text-white rounded-3xl p-5 shadow-md">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-teal-300">👩‍⚕️ 매니저 워크스페이스</span>
+              <span class="text-[11px] font-bold bg-white/10 px-2.5 py-1 rounded-full tabular-nums">이번 달 수입 1,240,000원</span>
+            </div>
+            <h2 class="text-lg font-black">안녕하세요, 이서연 매니저님</h2>
+            <p class="text-xs text-slate-300 mt-1">현재 진행 중인 동행 1건 · 신규 대기 콜 ${state.pendingRequests.filter(r => !r.accepted).length}건</p>
+          </div>
+
+          <div class="card-elevated rounded-3xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full">진행 중 케어</span>
+              <span class="text-xs text-slate-500 tabular-nums">${care.date}</span>
+            </div>
+            <div>
+              <h3 class="font-extrabold text-slate-900 text-sm">${care.seniorName} · ${care.hospital}</h3>
+              <p class="text-xs text-slate-500 mt-0.5">현재 단계: <strong class="text-teal-700">${care.steps[care.stepIndex].title}</strong></p>
+            </div>
+
+            <button onclick="advanceCareStep()" class="w-full py-3.5 bg-teal-700 hover:bg-teal-800 text-white font-extrabold rounded-2xl text-xs shadow-sm active:scale-[0.99] transition">
+              ${care.stepIndex < 4 ? `다음 단계 보고하기 → [${nextStepTitle}]` : '✓ 동행 케어 최종 완료됨'}
+            </button>
+          </div>
+
+          <div class="card-elevated rounded-3xl p-4 space-y-2.5">
+            <h3 class="font-extrabold text-slate-900 text-sm">📝 보호자 전송용 의사 소견 요약 작성</h3>
+            <p class="text-[11px] text-slate-500">진료실에서 들은 핵심 소견과 복약 주의사항을 입력하면 보호자 앱에 즉시 표시됩니다.</p>
+            <textarea id="manager-summary-input" rows="3" class="w-full p-3 rounded-2xl border border-slate-200 bg-slate-50/50 text-xs leading-relaxed focus:bg-white focus:outline-none focus:border-teal-600">${care.doctorSummary}</textarea>
+            <button onclick="publishSummary()" class="w-full py-3 bg-amber-500 hover:bg-amber-600 text-white font-extrabold rounded-2xl text-xs shadow-sm transition">
+              보호자 앱으로 안심 리포트 전송
+            </button>
+          </div>
+
+          <div class="space-y-2.5">
+            <h3 class="font-extrabold text-slate-900 text-sm px-1">🔔 인근 신규 동행 요청 콜</h3>
+            ${state.pendingRequests.map(req => `
+              <div class="card-elevated rounded-3xl p-4">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-xs font-extrabold text-slate-900">${req.hospital}</span>
+                  <span class="text-xs font-black text-teal-700 tabular-nums">${req.fee}</span>
+                </div>
+                <div class="text-[11px] font-medium text-slate-600">${req.seniorName} · ${req.date}</div>
+                <div class="text-[11px] text-slate-500 mt-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-100">${req.note}</div>
+                <button onclick="acceptRequest('${req.id}')" ${req.accepted ? 'disabled' : ''} class="mt-3 w-full py-2.5 rounded-xl text-xs font-extrabold transition ${req.accepted ? 'bg-slate-100 text-slate-400' : 'bg-slate-900 hover:bg-slate-800 text-white'}">
+                  ${req.accepted ? '✓ 배정 완료된 일정입니다' : '동행 콜 수락하기'}
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRecordsOrMy() {
+      if (state.tab === 'records') {
+        return `
+          <div class="p-4 space-y-3">
+            <h2 class="text-lg font-black text-slate-900">과거 진료 및 동행 리포트</h2>
+            <div class="card-elevated rounded-3xl p-4 space-y-2">
+              <div class="flex justify-between items-center">
+                <span class="text-xs font-extrabold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full">2026.11.04 완료</span>
+                <span class="text-[11px] text-slate-400">담당: 이서연 매니저</span>
+              </div>
+              <div class="font-extrabold text-sm text-slate-900">원주세브란스기독병원 · 순환기내과</div>
+              <p class="text-xs text-slate-600 leading-relaxed">정기 혈액검사 및 심전도 검사 진행. 콜레스테롤 수치 개선되어 현행 고지혈증약 유지 처방.</p>
+            </div>
+            <div class="card-elevated rounded-3xl p-4 space-y-2">
+              <div class="flex justify-between items-center">
+                <span class="text-xs font-extrabold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full">2026.10.12 완료</span>
+                <span class="text-[11px] text-slate-400">담당: 박민수 매니저</span>
+              </div>
+              <div class="font-extrabold text-sm text-slate-900">원주의료원 · 안과 외래</div>
+              <p class="text-xs text-slate-600 leading-relaxed">백내장 정기 추적 관찰 및 인공눈물 처방 수령 완료. 자외선 차단 선글라스 착용 권장.</p>
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="p-4 space-y-4">
+          <div class="card-elevated rounded-3xl p-4">
+            <div class="font-black text-base text-slate-900">보호자 계정 (김민준님)</div>
+            <p class="text-xs text-slate-500 mt-0.5">등록된 어르신: 김순자 어르신 (만 78세)</p>
+          </div>
+          <div class="bg-teal-50/90 border border-teal-200/80 rounded-3xl p-4 space-y-1.5">
+            <div class="font-extrabold text-xs text-teal-950">📱 스마트폰 홈 화면에 앱으로 설치하기</div>
+            <p class="text-[11px] text-teal-800 leading-relaxed">
+              웹 브라우저(사파리/크롬) 메뉴에서 <strong>'홈 화면에 추가'</strong>를 누르면 주소창 없이 일반 어플처럼 바탕화면에 아이콘이 생성됩니다.
+            </p>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBottomNav() {
+      if (state.role === 'manager') return '';
+      const navs = [
+        { id: 'home', label: '실시간 케어', icon: '🏠' },
+        { id: 'book', label: '동행 예약', icon: '📅' },
+        { id: 'records', label: '진료 리포트', icon: '📋' },
+        { id: 'my', label: '내 정보', icon: '👤' }
+      ];
+      return `
+        <nav class="sticky bottom-0 z-20 glass-header border-t border-slate-200/80 grid grid-cols-4 py-2 px-2 mt-auto">
+          ${navs.map(n => `
+            <button onclick="setTab('${n.id}')" class="flex flex-col items-center justify-center py-1 rounded-2xl transition ${state.tab === n.id ? 'text-teal-700 font-extrabold bg-teal-50/70' : 'text-slate-400 font-medium hover:text-slate-600'}">
+              <span class="text-base mb-0.5">${n.icon}</span>
+              <span class="text-[11px]">${n.label}</span>
+            </button>
+          `).join('')}
+        </nav>
+      `;
+    }
+
+    function render() {
+      let content = '';
+      if (state.role === 'manager') {
+        content = renderManagerHome();
+      } else {
+        if (state.tab === 'home') content = renderGuardianHome();
+        else if (state.tab === 'book') content = renderGuardianBooking();
+        else content = renderRecordsOrMy();
+      }
+
+      const toastHtml = state.toast ? `
+        <div class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl whitespace-nowrap">
+          ${state.toast}
+        </div>
+      ` : '';
+
+      document.getElementById('app').innerHTML = `
+        ${renderHeader()}
+        <main class="flex-1 overflow-y-auto hide-scrollbar">
+          ${content}
+        </main>
+        ${renderBottomNav()}
+        ${toastHtml}
+      `;
+    }
+
+    render();
+  </script>
+</body>
+</html>
